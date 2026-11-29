@@ -184,7 +184,8 @@ logbook --path /var/lib/logbook/backup.jsonl verify --anchor /mnt/other-host/anc
 `verify --anchor` fails if an anchored event is missing (truncated) or has a
 different hash (rewritten). It ignores anchor lines for other file names.
 If no anchor line matches the file name (for example the file was renamed),
-nothing was checked, so it fails too. When it passes, it says how many
+nothing was checked, so it fails too. `verify --anchor` finds anchors by the
+log file's name, so a renamed copy needs its anchor lines renamed too. When it passes, it says how many
 anchors it checked: `OK — 145 events, chain intact, 3 anchors checked`.
 
 ### Optional: a time stamp from an outside service
