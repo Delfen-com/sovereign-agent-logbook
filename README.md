@@ -167,6 +167,36 @@ The wrong entry stays visible and the correction says what was wrong. We
 learned this from our own agents: one logged a push as done before it had
 run.
 
+### Keeping work out of a logbook
+
+Some work must never appear in a given logbook, for example one client's
+work in a log that goes to a shared repository. A written line can never be
+removed without breaking the chain, so the only safe moment is before the
+write. Put the rules in a file next to the logbook, named after it with
+`.deny` added (`logbook.jsonl.deny`), or name an extra rules file in
+`LOGBOOK_DENY`, for example one kept outside the shared repository:
+
+```text
+# One rule per line. Lines starting with # are comments.
+# A whole word, any capitals: matches "Acme", "acme-team", "acme_id", not "acmeist"
+word acme
+# A regular expression, any capitals
+regex \bproject[- ]x\b
+# Any path in the event inside this folder, or a writer working inside it
+path ~/clients/acme
+```
+
+Every text in the event is checked (agent, model, action, reason, approval,
+summary, run id, tags, and every argument key and value) before secrets are
+masked. A match refuses the event and writes nothing; `logbook log` exits
+with an error, the MCP tool returns one, and `Logbook.append` raises
+`DeniedError`. The rules are read on every write, so a change applies at
+once. A file named in `LOGBOOK_DENY` that does not exist is an error, not
+"no rules". This is a word and path check, not proof: an event that names
+neither the word nor the folder gets through. We added it after a session
+working for one client logged two entries in a log that later had to be
+shared, and those entries could only be left in place.
+
 Deleting the last lines of a file cannot be seen from the file alone. To
 catch it, write an anchor to a second place the log owner does not edit
 alone (another host, a ticket, an email). An anchor is one line with the

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Deny list: a logbook can refuse an event before it is written. Rules
+  (`word`, `regex`, `path`) live in `<logbook file>.deny` next to the
+  logbook and, optionally, in a file named in `LOGBOOK_DENY`. Every text in
+  the event is checked, arguments included and before masking; a match
+  writes nothing and raises `DeniedError` (`logbook log` exits with an
+  error, the MCP tool returns one). Without a rules file nothing changes.
+  SPEC §2 "Refusing to write" and a README section
+
 ## 0.1.6 — 2026-11-30
 
 `logbook timestamp-verify` now checks the time stamp service's signature as

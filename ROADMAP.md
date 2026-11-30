@@ -30,6 +30,7 @@ What is planned, what was decided, and what was rejected — in the open.
 | 2026-11-05 | Keep an EU-hosted mirror; **not** on Codeberg (its terms are written for non-commercial free-software projects, and this project has a company behind it and a paid hosted version planned) | Do not depend on one platform, without building on a host that could reasonably ask us to leave |
 | 2026-11-12 | Gateway mode makes logging required for agents behind it; the opt-in recorder mode stays for setups where nothing can sit between the agent and its tools | Both are real deployments; the threat model already says which guarantee each one gives |
 | 2026-11-12 | A refused call will get its own `outcome` value in `SPEC.md` before gateway mode lands | In gateway mode the logbook sees calls that never run; leaving them out would hide the decision an auditor asks about first |
+| 2026-11-30 | A deny list refuses events before writing; the rules stay in the owner's files, never in the package or the log | A line can never be removed from a chain, so work that must stay out of a log has to be stopped at the write. Found by using the logbook for our own agents |
 
 ## Rejected
 

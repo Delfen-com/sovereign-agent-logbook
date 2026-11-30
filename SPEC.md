@@ -75,6 +75,17 @@ current state; the wrong event stays visible.
 `corrects` MUST point to an event that already exists in the same file
 (1 ≤ `corrects` < own `seq`). A writer MUST refuse other values.
 
+### Refusing to write (deny list)
+
+Because a written event can never be removed, a writer MAY refuse an event
+before writing it when it matches rules the log owner set, for example work
+for one client that must never reach a log that is shared. Refusing writes
+nothing and changes nothing in the file or the chain, so readers and
+verifiers are unaffected. The reference implementation reads the rules from
+`<logbook file>.deny` and from the file named in `LOGBOOK_DENY` (README,
+"Keeping work out of a logbook"). The rules are the owner's and are never
+part of the log.
+
 ## 3. Hash chain
 
 `hash` = SHA-256 over the **canonical JSON** of the event with the `hash`
