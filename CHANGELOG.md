@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 — 2026-11-30
+
+Anchors, step 2: the last line of an anchor file can now get a time stamp
+from an outside service. A log can also record that an action was refused.
+Logbooks written by 0.1.3 and 0.1.4 verify as before.
 
 - Optional time stamp for an anchor: `logbook timestamp --anchor FILE --tsa URL`
   sends the SHA-256 of the last anchor line to an RFC 3161 time stamp service
@@ -12,8 +16,9 @@
   shows the `openssl ts -verify` command that checks the service's signature
 - New `outcome` value `refused`: the call did not run because a person or a
   rule said no. `logbook log --outcome refused` and the MCP `log_event` tool
-  accept it. SPEC §2 explains how it differs from `escalated`. Logbooks
-  written by 0.1.3 and 0.1.4 verify as before
+  accept it. SPEC §2 explains how it differs from `escalated`
+- A test now checks that logbooks written by the released 0.1.3 and 0.1.4
+  packages still verify
 
 ## 0.1.4 — 2026-11-23
 
