@@ -79,8 +79,12 @@ def test_only_the_fingerprint_is_sent_and_token_is_stored(tmp_path, tsa, capsys)
     assert token.exists()
     assert T.parse_response(token.read_bytes())["digest"] == digest
     capsys.readouterr()
-    assert main(["timestamp-verify", "--anchor", str(anchors)]) == 0
-    assert "stamped 20261127051000Z" in capsys.readouterr().out
+    # the fake server does not sign, so only the fingerprint is checked here;
+    # signatures are tested in test_timestamp_signature.py
+    assert main(["timestamp-verify", "--anchor", str(anchors), "--no-signature"]) == 0
+    out = capsys.readouterr().out
+    assert "stamped 20261127051000Z" in out
+    assert "signature not checked (--no-signature)" in out
 
 
 def test_changed_anchor_line_fails_verify(tmp_path, tsa, capsys):

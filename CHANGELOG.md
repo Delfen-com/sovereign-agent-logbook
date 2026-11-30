@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `logbook timestamp-verify` now also checks the time stamp service's
+  signature, using the `openssl` command when it is installed. Until now it
+  only checked that the token covered the anchor line, so a token file
+  damaged outside the fingerprint still passed. New options: `--ca-file` and
+  `--untrusted` for a service with its own certificate authority, and
+  `--no-signature` to skip the check. Tokens from such a service, for example
+  FreeTSA, now fail without these options. Without OpenSSL it still checks
+  the fingerprint, and the result says `signature NOT checked`
+
 ## 0.1.5 — 2026-11-30
 
 Anchors, step 2: the last line of an anchor file can now get a time stamp

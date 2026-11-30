@@ -196,10 +196,11 @@ time". This is optional and separate from the logbook core: the only network
 call in the package is the one `timestamp` makes, to the address you give it.
 
 ```bash
-logbook timestamp --anchor anchors.jsonl --tsa https://freetsa.org/tsr
+logbook timestamp --anchor anchors.jsonl --tsa http://timestamp.digicert.com
 # stamped: anchors.jsonl.3.tsr
 logbook timestamp-verify --anchor anchors.jsonl
-# OK — anchor line 3 matches the token, stamped 20261127051000Z
+# OK — anchor line 3 matches the token, stamped 20261127051000Z;
+#   signature checked by OpenSSL against /etc/ssl/cert.pem
 ```
 
 `timestamp` sends the SHA-256 of the last anchor line, and nothing else. No
@@ -207,15 +208,26 @@ log content, file name or event goes out. The signed answer is saved next to
 the anchor file as `<anchor file>.<line number>.tsr`. `timestamp-verify`
 fails if that line was changed after it was stamped, or if no token exists.
 
-It checks that the token belongs to the anchor line. It does not check the
-service's signature. For that, use OpenSSL and the service's own certificate
-files:
+If the `openssl` command is installed, `timestamp-verify` also uses it to
+check the service's signature. By default it uses the file named in
+`SSL_CERT_FILE`, or else the `cert.pem` of the installed OpenSSL (falling
+back to the one Python uses). That is enough for a service whose certificate
+authority is already in that store, such as DigiCert. A service with its own
+certificate authority, such as FreeTSA (https://freetsa.org/tsr), needs two
+files: the authority's certificate (`--ca-file`) and the service's own
+certificate (`--untrusted`):
 
 ```bash
-LINE=$(sed -n 3p anchors.jsonl | tr -d '\n' | sha256sum | cut -d' ' -f1)
-openssl ts -verify -digest "$LINE" -sha256 -in anchors.jsonl.3.tsr \
-  -CAfile cacert.pem -untrusted tsa.crt
+logbook timestamp-verify --anchor anchors.jsonl --ca-file cacert.pem --untrusted tsa.crt
+# OK — anchor line 3 matches the token, stamped 20261127051000Z;
+#   signature checked by OpenSSL against cacert.pem
 ```
+
+`timestamp-verify` fails if the signature does not match, for example
+because the token file was damaged. Without OpenSSL, or without a trust
+store, it still checks the fingerprint. The result then says
+`signature NOT checked`. `--no-signature`
+skips the signature check on purpose.
 
 A free service gives a trustworthy time. It does not give the legal
 "qualified" status under eIDAS (EU rules on electronic signatures and time
