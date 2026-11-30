@@ -209,19 +209,22 @@ the anchor file as `<anchor file>.<line number>.tsr`. `timestamp-verify`
 fails if that line was changed after it was stamped, or if no token exists.
 
 If the `openssl` command is installed, `timestamp-verify` also uses it to
-check the service's signature. By default it uses the file named in
+check the service's signature. By default its trust store is the file named in
 `SSL_CERT_FILE`, or else the `cert.pem` of the installed OpenSSL (falling
 back to the one Python uses). That is enough for a service whose certificate
 authority is already in that store, such as DigiCert. A service with its own
-certificate authority, such as FreeTSA (https://freetsa.org/tsr), needs two
-files: the authority's certificate (`--ca-file`) and the service's own
-certificate (`--untrusted`):
+certificate authority, such as FreeTSA (https://freetsa.org/tsr), needs that
+authority's certificate (`--ca-file`):
 
 ```bash
-logbook timestamp-verify --anchor anchors.jsonl --ca-file cacert.pem --untrusted tsa.crt
+logbook timestamp-verify --anchor anchors.jsonl --ca-file cacert.pem
 # OK — anchor line 3 matches the token, stamped 20261127051000Z;
 #   signature checked by OpenSSL against cacert.pem
 ```
+
+`logbook timestamp` asks the service to put its own certificate in the
+token. If a token lacks it, also pass the service's certificate with
+`--untrusted`.
 
 `timestamp-verify` fails if the signature does not match, for example
 because the token file was damaged. Without OpenSSL, or without a trust

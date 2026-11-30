@@ -2,14 +2,21 @@
 
 ## Unreleased
 
+## 0.1.6 — 2026-11-30
+
+`logbook timestamp-verify` now checks the time stamp service's signature as
+well as the fingerprint. `logbook verify` still accepts logbooks written by
+0.1.3, 0.1.4 and 0.1.5.
+
 - `logbook timestamp-verify` now also checks the time stamp service's
   signature, using the `openssl` command when it is installed. Until now it
   only checked that the token covered the anchor line, so a token file
-  damaged outside the fingerprint still passed. New options: `--ca-file` and
-  `--untrusted` for a service with its own certificate authority, and
-  `--no-signature` to skip the check. Tokens from such a service, for example
-  FreeTSA, now fail without these options. Without OpenSSL it still checks
-  the fingerprint, and the result says `signature NOT checked`
+  damaged outside the fingerprint still passed. New options: `--ca-file` for
+  a service with its own certificate authority, `--untrusted` for a token
+  that does not carry the service's own certificate, and `--no-signature` to
+  skip the check. Tokens from a service with its own certificate authority,
+  for example FreeTSA, now fail without `--ca-file`. Without OpenSSL it still
+  checks the fingerprint, and the result says `signature NOT checked`
 
 ## 0.1.5 — 2026-11-30
 
