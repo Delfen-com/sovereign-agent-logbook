@@ -221,3 +221,6 @@ __marimo__/
 
 # logbook data
 *.jsonl
+
+# Compatibility samples written by released versions (tests/test_store.py)
+!tests/data/written-by-*.jsonl
