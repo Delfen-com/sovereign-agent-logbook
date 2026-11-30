@@ -4,6 +4,7 @@
     logbook anchor  [--path logbook.jsonl] --to anchors.jsonl
     logbook timestamp --anchor anchors.jsonl --tsa URL
     logbook timestamp-verify --anchor anchors.jsonl
+    logbook receipt [--path logbook.jsonl] [--since ISO-TIME] [--agent NAME] [--format markdown|json]
     logbook export  [--path logbook.jsonl] [--format json|csv]
     logbook tail    [--path logbook.jsonl] [--limit 20]
     logbook log     [--path logbook.jsonl] --agent ID --model M --action A [...]
@@ -45,6 +46,11 @@ def main(argv: list[str] | None = None) -> int:
         "timestamp-verify", help="check the stored time stamp still covers the last anchor line"
     )
     tsv.add_argument("--anchor", required=True, metavar="FILE", help="anchor file")
+    rcp = sub.add_parser("receipt", help="print a short summary for a pull request")
+    rcp.add_argument("--path", dest="receipt_path", metavar="FILE", help="logbook file")
+    rcp.add_argument("--since", metavar="ISO-TIME", help="only events at or after this time")
+    rcp.add_argument("--agent", metavar="NAME", help="only events of this agent_id")
+    rcp.add_argument("--format", choices=["markdown", "json"], default="markdown")
     exp = sub.add_parser("export", help="dump the logbook")
     exp.add_argument("--format", choices=["json", "csv"], default="json")
     tail = sub.add_parser("tail", help="show recent events")
@@ -88,6 +94,21 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(("OK — " if ok else "BROKEN — ") + msg)
         return 0 if ok else 1
+
+    if args.cmd == "receipt":
+        from . import receipt as receipt_mod
+
+        target = resolve_path(args.receipt_path or args.path)
+        if not target.is_file():
+            print(f"ERROR — logbook file not found: {target}")
+            return 2
+        try:
+            sys.stdout.write(
+                receipt_mod.render(target, args.format, args.since, args.agent)
+            )
+        except ValueError:
+            parser.error(f"--since expects an ISO time such as 2026-11-30T09:00:00Z, got {args.since!r}")
+        return 0
 
     lb = Logbook(resolve_path(args.path))
 

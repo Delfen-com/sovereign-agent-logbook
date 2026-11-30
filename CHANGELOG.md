@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Agent receipt: `logbook receipt --path FILE [--since TIME] [--agent NAME]
+  [--format markdown|json]` prints a summary for a pull request: actions,
+  approvals by a person, refused/escalated/failed events, targets, and the
+  chain check with the fingerprint of the last event. Local only. A composite
+  GitHub Action in `receipt-action/` posts it as one comment and updates it
+  on later runs. The README has a Claude Code hook example.
 - Optional time stamp for an anchor: `logbook timestamp --anchor FILE --tsa URL`
   sends the SHA-256 of the last anchor line to an RFC 3161 time stamp service
   and stores the signed answer next to the anchor file.

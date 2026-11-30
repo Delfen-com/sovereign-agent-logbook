@@ -28,6 +28,7 @@ def test_package_imports_no_http_client():
     import sovereign_agent_logbook.store  # noqa: F401
     import sovereign_agent_logbook.chain  # noqa: F401
     import sovereign_agent_logbook.cli  # noqa: F401
+    import sovereign_agent_logbook.receipt  # noqa: F401
 
     newly_loaded = set(sys.modules) - before
     leaked = {m for m in newly_loaded if m in FORBIDDEN_MODULES}
