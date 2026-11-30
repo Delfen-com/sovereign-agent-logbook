@@ -3,7 +3,7 @@
     logbook verify  [--path logbook.jsonl] [--anchor anchors.jsonl]
     logbook anchor  [--path logbook.jsonl] --to anchors.jsonl
     logbook timestamp --anchor anchors.jsonl --tsa URL
-    logbook timestamp-verify --anchor anchors.jsonl
+    logbook timestamp-verify --anchor anchors.jsonl [--ca-file PEM] [--untrusted PEM] [--no-signature]
     logbook export  [--path logbook.jsonl] [--format json|csv]
     logbook tail    [--path logbook.jsonl] [--limit 20]
     logbook log     [--path logbook.jsonl] --agent ID --model M --action A [...]
@@ -45,6 +45,18 @@ def main(argv: list[str] | None = None) -> int:
         "timestamp-verify", help="check the stored time stamp still covers the last anchor line"
     )
     tsv.add_argument("--anchor", required=True, metavar="FILE", help="anchor file")
+    tsv.add_argument(
+        "--ca-file", metavar="PEM",
+        help="trust store for the service's signature (default: SSL_CERT_FILE, else OpenSSL's cert.pem)",
+    )
+    tsv.add_argument(
+        "--untrusted", metavar="PEM",
+        help="the service's own certificate, if the token does not carry it",
+    )
+    tsv.add_argument(
+        "--no-signature", action="store_true",
+        help="only check the fingerprint, not the service's signature",
+    )
     exp = sub.add_parser("export", help="dump the logbook")
     exp.add_argument("--format", choices=["json", "csv"], default="json")
     tail = sub.add_parser("tail", help="show recent events")
@@ -82,7 +94,12 @@ def main(argv: list[str] | None = None) -> int:
                 out = ts_mod.stamp(Path(args.anchor), args.tsa)
                 print(f"stamped: {out}")
                 return 0
-            ok, msg = ts_mod.check(Path(args.anchor))
+            ok, msg = ts_mod.check(
+                Path(args.anchor),
+                signature=not args.no_signature,
+                ca_file=args.ca_file,
+                untrusted=args.untrusted,
+            )
         except ts_mod.TimestampError as exc:
             print(f"ERROR — {exc}")
             return 1
