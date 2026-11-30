@@ -9,7 +9,7 @@ Public API:
 from .chain import GENESIS_HASH, compute_hash, verify_file
 from .store import Event, Logbook, VerificationResult
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 SPEC_VERSION = "0.1"
 
 __all__ = [
