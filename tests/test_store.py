@@ -116,3 +116,18 @@ def test_refused_outcome_cli_mcp_verify_and_tamper(tmp_path, capsys, monkeypatch
     lines[0] = json.dumps(first, ensure_ascii=False)
     path.write_text("\n".join(lines) + "\n")
     assert srv.verify_logbook()["ok"] is False
+
+
+def test_logbooks_written_by_older_versions_still_verify():
+    """Compatibility: files written by the released 0.1.3, 0.1.4 and 0.1.5 packages
+    (stored in tests/data, two events each) verify with this version."""
+    from pathlib import Path
+
+    from sovereign_agent_logbook.chain import verify_file
+
+    data = Path(__file__).parent / "data"
+    for version in ("0.1.3", "0.1.4", "0.1.5"):
+        path = data / f"written-by-{version}.jsonl"
+        assert len(path.read_text().splitlines()) == 2
+        ok, problems = verify_file(path)
+        assert ok, (version, problems)

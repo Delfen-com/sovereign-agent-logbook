@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .chain import GENESIS_HASH, canonical_json, compute_hash, iter_events, verify_file
+from .deny import check as deny_check
+from .deny import load_rules
 
 Outcome = Literal["success", "error", "escalated", "refused", "pending"]
 ApprovalKind = Literal["human", "auto", "none"]
@@ -151,7 +153,13 @@ class Logbook:
         return last_seq, last_hash
 
     def append(self, event: Event) -> dict[str, Any]:
-        """Append one event, link it to the chain, return the stored record."""
+        """Append one event, link it to the chain, return the stored record.
+
+        Raises DeniedError (a ValueError) and writes nothing if the event
+        matches the logbook's deny list (see deny.py). The rules are read on
+        every append, so a changed rules file applies at once.
+        """
+        deny_check(asdict(event), load_rules(self.path))
         with self._lock, _exclusive(self.path):
             last_seq, last_hash = self._tail()
             if event.corrects is not None and not 1 <= event.corrects <= last_seq:

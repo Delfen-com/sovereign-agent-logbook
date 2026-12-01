@@ -167,6 +167,36 @@ The wrong entry stays visible and the correction says what was wrong. We
 learned this from our own agents: one logged a push as done before it had
 run.
 
+### Keeping work out of a logbook
+
+Some work must never appear in a given logbook, for example one client's
+work in a log that goes to a shared repository. A written line can never be
+removed without breaking the chain, so the only safe moment is before the
+write. Put the rules in a file next to the logbook, named after it with
+`.deny` added (`logbook.jsonl.deny`), or name an extra rules file in
+`LOGBOOK_DENY`, for example one kept outside the shared repository:
+
+```text
+# One rule per line. Lines starting with # are comments.
+# A whole word, any capitals: matches "Acme", "acme-team", "acme_id", not "acmeist"
+word acme
+# A regular expression, any capitals
+regex \bproject[- ]x\b
+# Any path in the event inside this folder, or a writer working inside it
+path ~/clients/acme
+```
+
+Every text in the event is checked (agent, model, action, reason, approval,
+summary, run id, tags, and every argument key and value) before secrets are
+masked. A match refuses the event and writes nothing; `logbook log` exits
+with an error, the MCP tool returns one, and `Logbook.append` raises
+`DeniedError`. The rules are read on every write, so a change applies at
+once. A file named in `LOGBOOK_DENY` that does not exist is an error, not
+"no rules". This is a word and path check, not proof: an event that names
+neither the word nor the folder gets through. We added it after a session
+working for one client logged two entries in a log that later had to be
+shared, and those entries could only be left in place.
+
 Deleting the last lines of a file cannot be seen from the file alone. To
 catch it, write an anchor to a second place the log owner does not edit
 alone (another host, a ticket, an email). An anchor is one line with the
@@ -196,10 +226,11 @@ time". This is optional and separate from the logbook core: the only network
 call in the package is the one `timestamp` makes, to the address you give it.
 
 ```bash
-logbook timestamp --anchor anchors.jsonl --tsa https://freetsa.org/tsr
+logbook timestamp --anchor anchors.jsonl --tsa http://timestamp.digicert.com
 # stamped: anchors.jsonl.3.tsr
 logbook timestamp-verify --anchor anchors.jsonl
-# OK — anchor line 3 matches the token, stamped 20261127051000Z
+# OK — anchor line 3 matches the token, stamped 20261127051000Z;
+#   signature checked by OpenSSL against /etc/ssl/cert.pem
 ```
 
 `timestamp` sends the SHA-256 of the last anchor line, and nothing else. No
@@ -207,15 +238,29 @@ log content, file name or event goes out. The signed answer is saved next to
 the anchor file as `<anchor file>.<line number>.tsr`. `timestamp-verify`
 fails if that line was changed after it was stamped, or if no token exists.
 
-It checks that the token belongs to the anchor line. It does not check the
-service's signature. For that, use OpenSSL and the service's own certificate
-files:
+If the `openssl` command is installed, `timestamp-verify` also uses it to
+check the service's signature. By default its trust store is the file named in
+`SSL_CERT_FILE`, or else the `cert.pem` of the installed OpenSSL (falling
+back to the one Python uses). That is enough for a service whose certificate
+authority is already in that store, such as DigiCert. A service with its own
+certificate authority, such as FreeTSA (https://freetsa.org/tsr), needs that
+authority's certificate (`--ca-file`):
 
 ```bash
-LINE=$(sed -n 3p anchors.jsonl | tr -d '\n' | sha256sum | cut -d' ' -f1)
-openssl ts -verify -digest "$LINE" -sha256 -in anchors.jsonl.3.tsr \
-  -CAfile cacert.pem -untrusted tsa.crt
+logbook timestamp-verify --anchor anchors.jsonl --ca-file cacert.pem
+# OK — anchor line 3 matches the token, stamped 20261127051000Z;
+#   signature checked by OpenSSL against cacert.pem
 ```
+
+`logbook timestamp` asks the service to put its own certificate in the
+token. If a token lacks it, also pass the service's certificate with
+`--untrusted`.
+
+`timestamp-verify` fails if the signature does not match, for example
+because the token file was damaged. Without OpenSSL, or without a trust
+store, it still checks the fingerprint. The result then says
+`signature NOT checked`. `--no-signature`
+skips the signature check on purpose.
 
 A free service gives a trustworthy time. It does not give the legal
 "qualified" status under eIDAS (EU rules on electronic signatures and time

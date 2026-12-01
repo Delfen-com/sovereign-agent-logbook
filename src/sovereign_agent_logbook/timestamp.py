@@ -12,15 +12,19 @@ client. It talks to the network only inside `request_token`, to the URL you
 pass.
 
 What the check does: it proves the stored token covers the current anchor
-line. It does not check the TSA's signature; `openssl ts -verify` does that
-(see README). A free TSA gives a trustworthy time, not the legal "qualified"
+line, and, when the `openssl` command is installed, has OpenSSL check the
+TSA's signature too. Without OpenSSL it says plainly that the signature was
+not checked. A free TSA gives a trustworthy time, not the legal "qualified"
 status under eIDAS; that needs a qualified provider.
 """
 
 from __future__ import annotations
 
 import hashlib
+import os
 import secrets
+import shutil
+import subprocess
 from pathlib import Path
 
 SHA256_OID = bytes.fromhex("608648016503040201")  # 2.16.840.1.101.3.4.2.1
@@ -179,13 +183,90 @@ def stamp(anchor_path: Path, tsa_url: str) -> Path:
     return out
 
 
-def check(anchor_path: Path) -> tuple[bool, str]:
-    """Does the stored token cover the last anchor line as it is now?"""
+def default_ca_file(openssl: str) -> str | None:
+    """The trust store to check signatures against when none is given.
+
+    SSL_CERT_FILE if set, else the cert.pem of the openssl binary in use,
+    else the one Python's ssl module uses. None if none of them exists.
+    """
+    candidates = [os.environ.get("SSL_CERT_FILE")]
+    try:
+        out = subprocess.run(
+            [openssl, "version", "-d"], capture_output=True, text=True, timeout=10
+        ).stdout
+        if '"' in out:
+            candidates.append(os.path.join(out.split('"')[1], "cert.pem"))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    import ssl
+
+    candidates.append(ssl.get_default_verify_paths().openssl_cafile)
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def check_signature(
+    token: Path, digest: bytes, ca_file: str | None = None, untrusted: str | None = None
+) -> tuple[bool | None, str]:
+    """Have OpenSSL check the service's signature on the token.
+
+    Returns (True, how) when it checks out, (False, why) when it does not,
+    and (None, why) when it could not be checked (no openssl, no trust store).
+    """
+    openssl = shutil.which("openssl")
+    if not openssl:
+        return None, "openssl not found"
+    ca = ca_file or default_ca_file(openssl)
+    if not ca:
+        return None, "no trust store found; pass --ca-file"
+    cmd = [openssl, "ts", "-verify", "-digest", digest.hex(), "-sha256",
+           "-in", str(token), "-CAfile", ca]
+    if untrusted:
+        cmd += ["-untrusted", untrusted]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"openssl could not run: {exc}"
+    if res.returncode == 0 and "Verification: OK" in res.stdout:
+        return True, f"signature checked by OpenSSL against {ca}"
+    output = res.stdout + res.stderr
+    if "Verify error:" in output:
+        reason = output.split("Verify error:")[1].splitlines()[0].strip()
+    elif "imprint mismatch" in output:
+        reason = "the token covers a different fingerprint"
+    elif "asn1" in output.lower():
+        reason = "the token file is damaged"
+    else:
+        reason = (output.strip().splitlines() or ["unknown error"])[-1]
+    hint = ""
+    if "issuer" in reason or "self-signed" in reason:
+        hint = " (the service's certificate is not in the trust store; pass --ca-file, and --untrusted for its own certificate)"
+    return False, f"the service's signature does not check out: {reason}{hint}"
+
+
+def check(
+    anchor_path: Path,
+    signature: bool = True,
+    ca_file: str | None = None,
+    untrusted: str | None = None,
+) -> tuple[bool, str]:
+    """Does the stored token cover the last anchor line as it is now, and is it signed?"""
     lineno, line = last_anchor_line(anchor_path)
     tok = token_path(anchor_path, lineno)
     if not tok.exists():
         return False, f"no time stamp token for anchor line {lineno} (expected {tok.name})"
     info = parse_response(tok.read_bytes())
-    if info["digest"] != digest_of_line(line):
+    digest = digest_of_line(line)
+    if info["digest"] != digest:
         return False, f"anchor line {lineno} was changed after it was stamped"
-    return True, f"anchor line {lineno} matches the token, stamped {info['gen_time']}"
+    msg = f"anchor line {lineno} matches the token, stamped {info['gen_time']}"
+    if not signature:
+        return True, msg + "; signature not checked (--no-signature)"
+    ok, how = check_signature(tok, digest, ca_file, untrusted)
+    if ok is None:
+        return True, msg + f"; signature NOT checked: {how}"
+    if not ok:
+        return False, f"anchor line {lineno}: {how}"
+    return True, msg + f"; {how}"

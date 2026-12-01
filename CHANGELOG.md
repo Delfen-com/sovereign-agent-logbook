@@ -2,12 +2,42 @@
 
 ## Unreleased
 
+- Deny list: a logbook can refuse an event before it is written. Rules
+  (`word`, `regex`, `path`) live in `<logbook file>.deny` next to the
+  logbook and, optionally, in a file named in `LOGBOOK_DENY`. Every text in
+  the event is checked, arguments included and before masking; a match
+  writes nothing and raises `DeniedError` (`logbook log` exits with an
+  error, the MCP tool returns one). Without a rules file nothing changes.
+  SPEC §2 "Refusing to write" and a README section
 - Agent receipt: `logbook receipt --path FILE [--since TIME] [--agent NAME]
   [--format markdown|json]` prints a summary for a pull request: actions,
   approvals by a person, refused/escalated/failed events, targets, and the
   chain check with the fingerprint of the last event. Local only. A composite
   GitHub Action in `receipt-action/` posts it as one comment and updates it
   on later runs. The README has a Claude Code hook example.
+
+## 0.1.6 — 2026-11-30
+
+`logbook timestamp-verify` now checks the time stamp service's signature as
+well as the fingerprint. `logbook verify` still accepts logbooks written by
+0.1.3, 0.1.4 and 0.1.5.
+
+- `logbook timestamp-verify` now also checks the time stamp service's
+  signature, using the `openssl` command when it is installed. Until now it
+  only checked that the token covered the anchor line, so a token file
+  damaged outside the fingerprint still passed. New options: `--ca-file` for
+  a service with its own certificate authority, `--untrusted` for a token
+  that does not carry the service's own certificate, and `--no-signature` to
+  skip the check. Tokens from a service with its own certificate authority,
+  for example FreeTSA, now fail without `--ca-file`. Without OpenSSL it still
+  checks the fingerprint, and the result says `signature NOT checked`
+
+## 0.1.5 — 2026-11-30
+
+Anchors, step 2: the last line of an anchor file can now get a time stamp
+from an outside service. A log can also record that an action was refused.
+Logbooks written by 0.1.3 and 0.1.4 verify as before.
+
 - Optional time stamp for an anchor: `logbook timestamp --anchor FILE --tsa URL`
   sends the SHA-256 of the last anchor line to an RFC 3161 time stamp service
   and stores the signed answer next to the anchor file.
@@ -18,8 +48,9 @@
   shows the `openssl ts -verify` command that checks the service's signature
 - New `outcome` value `refused`: the call did not run because a person or a
   rule said no. `logbook log --outcome refused` and the MCP `log_event` tool
-  accept it. SPEC §2 explains how it differs from `escalated`. Logbooks
-  written by 0.1.3 and 0.1.4 verify as before
+  accept it. SPEC §2 explains how it differs from `escalated`
+- A test now checks that logbooks written by the released 0.1.3 and 0.1.4
+  packages still verify
 
 ## 0.1.4 — 2026-11-23
 
