@@ -126,7 +126,7 @@ def _listing(rows: list[dict[str, Any]], kind: str) -> list[str]:
     out = []
     for r in rows[:MAX_LISTED]:
         who = f", approved by {_code(r['approved_by'])}" if kind == "approval" and r["approved_by"] else ""
-        label = r["outcome"] if kind == "flagged" else "approved"
+        label = r["outcome"] or "no outcome"
         out.append(
             f"- {_code(r['ts'])} #{r['seq']} {_code(r['action'])} — {label}{who}"
             + (f": {_code(r['summary'])}" if r["summary"] else "")

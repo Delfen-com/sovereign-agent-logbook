@@ -1,5 +1,6 @@
 """The `logbook receipt` command: content, broken chain, masked secrets, snapshot."""
 
+from pathlib import Path
 import json
 
 from sovereign_agent_logbook import Event, Logbook
@@ -100,7 +101,7 @@ Check it yourself: `logbook --path snap.jsonl verify`
 - `drop`: 1
 
 ### Approved by a person (1)
-- `{rec['ts']}` #1 `deploy` — approved, approved by `jacques`: `deployed`
+- `{rec['ts']}` #1 `deploy` — success, approved by `jacques`: `deployed`
 
 ### Refused, escalated or failed (1)
 - `{rec2['ts']}` #2 `drop` — refused: `no`
@@ -142,3 +143,18 @@ def test_empty_target_is_not_listed(tmp_path):
     path = tmp_path / "e.jsonl"
     Logbook(path).append(Event(agent_id="a", model="m", action="x", arguments={"file": ""}))
     assert build(path)["targets"] == []
+
+
+def test_human_refusal_is_not_shown_as_approved(tmp_path):
+    from sovereign_agent_logbook.receipt import render
+    text = render(_sample(tmp_path))
+    section = text.split("### Approved by a person")[1].split("###")[0]
+    assert "`delete_db` — refused" in section
+    assert "`deploy` — success" in section
+    assert "— approved" not in section
+
+
+def test_action_prints_receipt_and_survives_a_refused_post():
+    action = (Path(__file__).parent.parent / "receipt-action" / "action.yml").read_text()
+    assert action.index('cat "$RUNNER_TEMP/receipt.md"') < action.index("post ||")
+    assert "post ||" in action

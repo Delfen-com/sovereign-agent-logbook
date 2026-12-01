@@ -241,7 +241,9 @@ It reads one local file and sends nothing anywhere. The fingerprint is the
 seq and hash of the last event in the whole file, even when `--since` or
 `--agent` narrow the counts. Anyone can check it with
 `logbook --path logbook.jsonl verify`. The receipt says "fingerprint" and not
-"signed", because there is no signature yet. Secret values stay masked. A
+"signed", because there is no signature yet. Secret values are masked by
+field name (under `arguments`); a secret typed into `--summary` or `--reason`
+is shown as written. A
 broken chain prints `Chain: BROKEN` and the receipt still exits with 0; a
 missing file exits with 2.
 
@@ -271,9 +273,13 @@ jobs:
           logbook: logbook.jsonl
 ```
 
-Pull requests from forks get a read-only token, so the comment cannot be
-posted there; the receipt is printed in the job log instead. Pin the action
-to a tag or commit, and set `package-spec` to a version, for repeatable runs.
+The Action always prints the receipt in the job log. Pull requests from forks
+get a read-only token, so the comment cannot be posted there; the step then
+prints a note and does not fail the job. Pin the action to a tag or commit,
+and set `package-spec` to a version, for repeatable runs. By default
+`package-spec` installs the latest release from PyPI; until a release that
+contains `logbook receipt` is published, set it to
+`git+https://github.com/Delfen-com/sovereign-agent-logbook@main`.
 
 ### Give the receipt content: a Claude Code hook
 

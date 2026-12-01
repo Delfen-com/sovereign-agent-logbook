@@ -48,11 +48,16 @@ runs:
           cat "$RUNNER_TEMP/receipt.md"
           exit 0
         fi
+        # Always print the receipt, so it is in the job log even if posting fails.
+        cat "$RUNNER_TEMP/receipt.md"
         marker="<!-- delfen-logbook-receipt -->"
-        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-          --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
-        if [ -n "$id" ]; then
-          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
-        else
-          gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
-        fi
+        post() {
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty") || return 1
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+        }
+        post || echo "Could not post the comment (read-only token, for example on a fork pull request). The receipt is printed above."
