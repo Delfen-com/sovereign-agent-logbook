@@ -274,7 +274,7 @@ copies appended separately fork the chain.
 ## Agent receipt
 
 `logbook receipt` prints a short summary of a logbook, made to be pasted into
-a pull request. It shows the count per action, the actions a person approved,
+a pull request. It shows the count per action, the actions a person decided on (approved or refused),
 the ones that were refused, escalated or failed, the files or targets named
 in the events, and whether the hash chain is intact.
 

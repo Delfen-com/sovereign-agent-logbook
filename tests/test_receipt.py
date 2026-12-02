@@ -100,7 +100,7 @@ Check it yourself: `logbook --path snap.jsonl verify`
 - `deploy`: 1
 - `drop`: 1
 
-### Approved by a person (1)
+### Decided by a person (1)
 - `{rec['ts']}` #1 `deploy` — success, approved by `jacques`: `deployed`
 
 ### Refused, escalated or failed (1)
@@ -148,7 +148,7 @@ def test_empty_target_is_not_listed(tmp_path):
 def test_human_refusal_is_not_shown_as_approved(tmp_path):
     from sovereign_agent_logbook.receipt import render
     text = render(_sample(tmp_path))
-    section = text.split("### Approved by a person")[1].split("###")[0]
+    section = text.split("### Decided by a person")[1].split("###")[0]
     assert "`delete_db` — refused" in section
     assert "`deploy` — success" in section
     assert "— approved" not in section

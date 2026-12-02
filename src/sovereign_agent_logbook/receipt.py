@@ -162,7 +162,7 @@ def to_markdown(r: dict[str, Any]) -> str:
         lines += [f"- {_code(a)}: {n}" for a, n in r["actions"].items()]
     else:
         lines.append("None.")
-    lines += ["", f"### Approved by a person ({len(r['approved_by_person'])})"]
+    lines += ["", f"### Decided by a person ({len(r['approved_by_person'])})"]
     lines += _listing(r["approved_by_person"], "approval")
     lines += ["", f"### Refused, escalated or failed ({len(r['flagged'])})"]
     lines += _listing(r["flagged"], "flagged")
