@@ -1,0 +1,63 @@
+name: Agent receipt
+description: >
+  Post (or update) one pull-request comment that summarises an agent logbook:
+  actions, approvals, refusals, and whether the hash chain is intact.
+inputs:
+  logbook:
+    description: Path to the logbook file (in the repository, or downloaded as a workflow artifact).
+    required: true
+  agent:
+    description: Only count events of this agent_id.
+    required: false
+    default: ""
+  since:
+    description: Only count events at or after this ISO time.
+    required: false
+    default: ""
+  package-spec:
+    description: What pip installs. Pin a version for repeatable runs.
+    required: false
+    default: sovereign-agent-logbook
+runs:
+  using: composite
+  steps:
+    - name: Install and build the receipt
+      shell: bash
+      env:
+        LOGBOOK: ${{ inputs.logbook }}
+        AGENT: ${{ inputs.agent }}
+        SINCE: ${{ inputs.since }}
+        SPEC: ${{ inputs.package-spec }}
+      run: |
+        python3 -m venv "$RUNNER_TEMP/logbook-venv"
+        "$RUNNER_TEMP/logbook-venv/bin/pip" install -q "$SPEC"
+        args=(receipt --path "$LOGBOOK")
+        [ -n "$AGENT" ] && args+=(--agent "$AGENT")
+        [ -n "$SINCE" ] && args+=(--since "$SINCE")
+        "$RUNNER_TEMP/logbook-venv/bin/logbook" "${args[@]}" > "$RUNNER_TEMP/receipt.md"
+        { echo "<!-- delfen-logbook-receipt -->"; cat "$RUNNER_TEMP/receipt.md"; } > "$RUNNER_TEMP/comment.md"
+    - name: Post or update the pull-request comment
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+      run: |
+        if [ -z "$PR" ]; then
+          echo "Not a pull request event; printing the receipt only."
+          cat "$RUNNER_TEMP/receipt.md"
+          exit 0
+        fi
+        # Always print the receipt, so it is in the job log even if posting fails.
+        cat "$RUNNER_TEMP/receipt.md"
+        marker="<!-- delfen-logbook-receipt -->"
+        post() {
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty") || return 1
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+        }
+        post || echo "Could not post the comment (read-only token, for example on a fork pull request). The receipt is printed above."

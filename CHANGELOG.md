@@ -9,6 +9,12 @@
   writes nothing and raises `DeniedError` (`logbook log` exits with an
   error, the MCP tool returns one). Without a rules file nothing changes.
   SPEC §2 "Refusing to write" and a README section
+- Agent receipt: `logbook receipt --path FILE [--since TIME] [--agent NAME]
+  [--format markdown|json]` prints a summary for a pull request: actions,
+  decisions by a person (approved or refused), refused/escalated/failed events, targets, and the
+  chain check with the fingerprint of the last event. Local only. A composite
+  GitHub Action in `receipt-action/` posts it as one comment and updates it
+  on later runs. The README has a Claude Code hook example.
 
 ## 0.1.6 — 2026-11-30
 

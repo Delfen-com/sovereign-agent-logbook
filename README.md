@@ -271,6 +271,90 @@ file lock (POSIX). Writers on different machines, for example agents that
 sync the file through git, should each keep their own file, because two
 copies appended separately fork the chain.
 
+## Agent receipt
+
+`logbook receipt` prints a short summary of a logbook, made to be pasted into
+a pull request. It shows the count per action, the actions a person decided on (approved or refused),
+the ones that were refused, escalated or failed, the files or targets named
+in the events, and whether the hash chain is intact.
+
+```bash
+logbook receipt --path logbook.jsonl [--since 2026-11-30T09:00:00Z] [--agent NAME] [--format markdown|json]
+```
+
+It reads one local file and sends nothing anywhere. The fingerprint is the
+seq and hash of the last event in the whole file, even when `--since` or
+`--agent` narrow the counts. Anyone can check it with
+`logbook --path logbook.jsonl verify`. The receipt says "fingerprint" and not
+"signed", because there is no signature yet. Secret values are masked by
+field name (under `arguments`); a secret typed into `--summary` or `--reason`
+is shown as written. A
+broken chain prints `Chain: BROKEN` and the receipt still exits with 0; a
+missing file exits with 2.
+
+### Put a receipt on every pull request
+
+The composite Action in `receipt-action/` runs `logbook receipt` and posts one
+comment on the pull request. On later runs it updates that same comment. It
+uses only the workflow's own `GITHUB_TOKEN`.
+
+```yaml
+name: Agent receipt
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Option 1: the logbook file is committed in the repository.
+      # Option 2: the agent's run uploaded it as an artifact; download it first:
+      # - uses: actions/download-artifact@v4
+      #   with: { name: logbook, path: . }
+      - uses: Delfen-com/sovereign-agent-logbook/receipt-action@main
+        with:
+          logbook: logbook.jsonl
+```
+
+The Action always prints the receipt in the job log. Pull requests from forks
+get a read-only token, so the comment cannot be posted there; the step then
+prints a note and does not fail the job. Pin the action to a tag or commit,
+and set `package-spec` to a version, for repeatable runs. By default
+`package-spec` installs the latest release from PyPI; until a release that
+contains `logbook receipt` is published, set it to
+`git+https://github.com/Delfen-com/sovereign-agent-logbook@main`.
+
+### Give the receipt content: a Claude Code hook
+
+Receipts show what was logged. This hook logs one event after every tool call
+in Claude Code. Put it in `.claude/settings.json` (needs `jq`):
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "IN=$(cat); logbook --path logbook.jsonl log --agent claude-code --model claude --action \"$(echo \"$IN\" | jq -r .tool_name)\" --arg \"file=$(echo \"$IN\" | jq -r '.tool_input.file_path // empty')\" --approval auto --approval-rule 'Claude Code permission settings' --outcome success"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The hook cannot see whether you clicked "allow", so it records `approval=auto`.
+Only the file path is logged, never the command text. To record a human
+approval, log it with `--approval human --approved-by NAME` from your own
+approval step. The hook command was run here with sample input; it has not
+been run inside a live Claude Code session.
+
 ## What an event looks like
 
 ```json
